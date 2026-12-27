@@ -7,6 +7,13 @@ production access and is not done.
 This document describes what was built and why. It is subordinate to
 `AGENTS.md`; where the two disagree, `AGENTS.md` wins.
 
+> **Current-state note — 2026-12-09.** This is a historical branch summary, not
+> the current test or endpoint inventory. `main` subsequently added daily
+> reflections and reflection administration. The 2026-12-08 production audit
+> found `/today` unavailable; the current document returned normally on
+> 2026-12-09, but the other Phase 5 gates remain open. See the recovery audit in
+> `docs/LAUNCH_PLAN_2026-09-28.md`.
+
 ## 1. What this branch contains
 
 | | |
@@ -41,6 +48,12 @@ are called out in `AGENTS.md` as ordering constraints:
 | — | Technical summary (this document); drop `_count_matching_markers`, dead after the citation-matching rewrite |
 
 ## 3. The scraper → API contract
+
+**Superseded (2026-12-19):** the external Python scraper and host cron are being
+replaced by an in-process scheduled sync against the liturgia-diaria v3 API
+(`docs/DECISIONS_LITURGIA_DIARIA_SYNC.md`). The contract below is the historical
+record of the scraper era; `POST /internal/v1/liturgy/import` remains as manual
+backfill/repair.
 
 Ingestion is **push, never pull**. Spring holds no scheduler and calls no
 provider; the scraper is a one-shot process on host cron.
@@ -240,7 +253,7 @@ reports what would change.
 
 ## 10. Reconciliation gate — `f9ac49d`
 
-`deploy/reconcile-liturgical-days.js` makes the ordering constraint executable
+The (since removed, with the CNBB-only gate) reconciliation script made the ordering constraint executable
 instead of prose. It reports and exits non-zero on:
 
 - `_id` values that are not ISO dates — `findByDate` cannot reach them, so the day
@@ -289,11 +302,17 @@ this branch.
 
 Accepted, documented, not invented around:
 
+**Superseded in part (2026-12-19):** the liturgia-diaria v3 sync
+(decisions in `docs/DECISIONS_LITURGIA_DIARIA_SYNC.md`) supplies Coleta/oferendas/comunhão and
+full celebration titles. The first two gaps below close when it ships; this file
+remains the record of what the CNBB-only pipeline produced.
+
 - **Mass prayers are permanently `{}`.** The CNBB payload has no Coleta, no
-  orações, no prefácio. `{}` is the only honest answer.
+  orações, no prefácio. `{}` is the only honest answer. *(Superseded: the v3 sync
+  source carries `oracoes`; rows imported before the sync keep `{}`.)*
 - **Weekday titles are the bare season name** — `26ª Semana do Tempo Comum`
   rather than `Segunda-feira da 26ª Semana do Tempo Comum`. Memorials and
-  solemnities are correct.
+  solemnities are correct. *(Superseded: v3 provides full `liturgia` titles.)*
 - **The Easter Vigil's third citation** (`Rm 6,3-11 Sl 117(118) 1-2…`) is a
   reading and its psalm on one summary line. The contract's `ReadingType` has no
   epistolary value, so it is typed from the nearest marker. The citation and text

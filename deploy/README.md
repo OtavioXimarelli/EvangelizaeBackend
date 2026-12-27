@@ -13,9 +13,8 @@ of the same file also works, with `caddy` behind the `proxy` profile.
 | Coolify | `/data/coolify/services/<resource uuid>` | Coolify proxy (`api.evangelizae.com` → `api:8080`) |
 | Plain VPS | wherever the repo is checked out | `docker compose --profile proxy up -d` |
 
-`/internal/*` has no proxy-level block during beta. The bearer token
-(`LITURGY_IMPORT_TOKEN`) is the only thing guarding the import endpoint — restore
-a proxy path rule and remove the `127.0.0.1` port binding before leaving beta.
+There are no `/internal/*` admin endpoints in this stage (accounts are
+planned); remove the `127.0.0.1` port binding before leaving beta.
 
 ## First deploy (Coolify)
 
@@ -38,7 +37,6 @@ Compose resource with the file path above.
 
 ```env
 APP_CORS_ALLOWED_ORIGINS=https://evangelizae.com
-LITURGY_IMPORT_TOKEN=<openssl rand -hex 32>
 MONGO_DATABASE=evangelizae
 MONGO_ROOT_USERNAME=evangelizae_root
 MONGO_ROOT_PASSWORD=<openssl rand -hex 32>
@@ -83,11 +81,10 @@ What the topology guarantees today, and what it does not:
 # Public surface answers.
 curl -fsS https://api.evangelizae.com/api/v1/health
 
-# During beta /internal/* IS reachable here: it answers 401 without the token,
-# which is the bearer check doing its job, and the token is the only guard.
+# There is no admin surface in this stage.
 curl -s -o /dev/null -w '%{http_code}\n' -X POST \
-  https://api.evangelizae.com/internal/v1/liturgy/import
-# expect 401 — no proxy path rule blocks it during beta
+  https://api.evangelizae.com/internal/v1/liturgy/sync
+# expect 404 — /internal/* does not exist until accounts land
 
 # Actuator is not on the public port at all.
 curl -s -o /dev/null -w '%{http_code}\n' https://api.evangelizae.com/actuator/health
@@ -97,43 +94,26 @@ curl -s -o /dev/null -w '%{http_code}\n' https://api.evangelizae.com/actuator/he
 ss -lntp | grep 27017 || echo '27017 not listening — correct'
 ```
 
-## Reconciling before the strict provider read path
+## Provider gate
 
-The API refuses to serve a document whose `provider` is unknown — it answers
-`503` rather than labelling the source `mongodb`. That is the correct behaviour,
-and it is why reconciliation is a **gate**, not a memory step. Run this before
-the deploy that introduces the strict path; shipping the code against an
-unreconciled collection takes `/pt/liturgy` dark.
+The API refuses to serve a document whose `provider` is blank or a legacy
+storage label such as `mongodb` — it answers `503` rather than guessing the
+source. Any named provider is servable (`CNBB` legacy rows and `LITURGIA_DIARIA`
+synced rows alike). The former CNBB-only reconciliation gate was removed with
+that rule: the in-process sync upserts by ISO date with the correct provider
+on its next run. For an active `503`, first
+run `docker compose ps` and inspect `docker compose logs --since=30m api mongo`;
+a storage outage must be repaired before attempting an import.
 
-```bash
-cd /data/coolify/services/<resource-uuid>
-docker compose exec -T -e RECONCILE_MODE=check mongo mongosh \
-  -u "$MONGO_APP_USERNAME" -p "$MONGO_APP_PASSWORD" \
-  --authenticationDatabase "$MONGO_DATABASE" --quiet \
-  deploy/reconcile-liturgical-days.js
-```
+## Liturgy data (automatic sync)
 
-It reports three faults and exits non-zero if any are present:
+Ingestion is automatic: the in-process scheduled sync (liturgia-diaria v3)
+fetches the `[today-1, today+6]` window on a cron; enable it with
+`LITURGY_SYNC_ENABLED=true` (see `.env.example`). There is no manual import or
+sync endpoint in this stage.
 
-- `_id` values that are not ISO dates. `findByDate(date)` cannot reach those
-  rows, so the day is a `503` no matter what the scraper does.
-- Documents with no `date` field.
-- Documents whose `provider` is not `CNBB`.
-
-To repair the provider field, run the same command with `RECONCILE_MODE=fix`. It
-backfills from the `PRIMARY` source already stored on each document — it never
-invents a value. A document with no `PRIMARY` source is reported as
-`UNRECOVERABLE`: its provenance really is unknown, and the only fix is to
-re-import that date. The mode is an environment variable, not an argument,
-because `mongosh` rejects trailing command-line arguments after the script path.
-Both modes are idempotent, and `fix` runs the gate afterwards, so a partial
-repair still fails the deploy.
-
-## Importing liturgy data
-
-POST liturgical days to `/internal/v1/liturgy/import` with a valid `LiturgyImportRequest` body. See the OpenAPI spec for the schema.
-
-Re-importing a date is safe. Documents are keyed by the ISO date string, so a repeat import replaces rather than duplicates.
+Re-syncing a date is safe: documents are keyed by ISO date, so a repeat sync
+replaces rather than duplicates.
 
 ## Backups
 
@@ -142,13 +122,16 @@ project, so Coolify's database backups do not apply — the schedule is yours:
 
 ```bash
 # /etc/cron.daily/evangelizae-backup  (chmod +x)
-#!/bin/sh
-set -e
+#!/bin/bash
+set -euo pipefail
+mkdir -p /var/backups
 cd /data/coolify/services/<resource-uuid>
-docker compose exec -T mongo mongodump --archive \
-  --username="$MONGO_ROOT_USERNAME" --password="$MONGO_ROOT_PASSWORD" \
-  --authenticationDatabase=admin | gzip \
-  > "/var/backups/evangelizae-$(date +%F).gz"
+docker compose exec -T mongo sh -c '
+  mongodump --archive \
+    --username="$MONGO_INITDB_ROOT_USERNAME" \
+    --password="$MONGO_INITDB_ROOT_PASSWORD" \
+    --authenticationDatabase=admin
+' | gzip > "/var/backups/evangelizae-$(date +%F).gz"
 ```
 
 Keep the copy off the VPS too — a dump on the same disk as the database is not a
@@ -159,21 +142,26 @@ rclone copy "/var/backups/" b2:evangelizae-backups/
 ```
 
 Restore is the reverse of the migration step. Connect as root, since the app user
-is `readWrite` only and `--drop` needs more:
+is `readWrite` only and `--drop` needs more. `--drop` is destructive: verify the
+archive and rehearse the restore on a scratch deployment before relying on it.
 
 ```bash
+set -euo pipefail
 cd /data/coolify/services/<resource-uuid>
-gunzip -c /var/backups/evangelizae-$(date +%F).gz | \
-  docker compose exec -T mongo mongorestore --archive --drop \
-    --username="$MONGO_ROOT_USERNAME" --password="$MONGO_ROOT_PASSWORD" \
-    --authenticationDatabase=admin
+gunzip -c "/var/backups/evangelizae-$(date +%F).gz" | \
+  docker compose exec -T mongo sh -c '
+    mongorestore --archive --drop \
+      --username="$MONGO_INITDB_ROOT_USERNAME" \
+      --password="$MONGO_INITDB_ROOT_PASSWORD" \
+      --authenticationDatabase=admin
+  '
 ```
 
-The collection is ~365 documents per year, so a nightly dump is a few hundred
-kilobytes. There is no migration framework and no schema history to reconcile:
-`LITURGY_INTEGRATION_PLAN.md:419-429` flags legacy documents with non-date
-`_id`s as an open item, so confirm your production collection is date-keyed
-before trusting a restore.
+The liturgical collection is ~365 documents per year, plus at most one reflection
+per date, so a nightly dump is small. There is no migration framework and no
+schema history to reconcile. Legacy documents with non-date `_id`s are
+unreachable by the API's date lookup, so confirm your production collection is
+date-keyed before trusting a restore.
 
 ## Updating
 
@@ -190,18 +178,3 @@ git pull && docker compose build && docker compose up -d
 `server.shutdown: graceful` plus a 10s cap in `application.yml` means `up -d`
 replaces the api without dropping in-flight reads. Watch for the container to
 reach `healthy` before assuming the deploy landed.
-
-## Rotating `LITURGY_IMPORT_TOKEN`
-
-Coolify: generate a new token with `openssl rand -hex 32`, update
-`LITURGY_IMPORT_TOKEN` in the resource environment variables, and redeploy.
-
-Plain VPS:
-
-```bash
-NEW=$(openssl rand -hex 32)
-# update LITURGY_IMPORT_TOKEN in .env, then:
-docker compose up -d --force-recreate api
-```
-
-The token is the only thing guarding the import endpoint.

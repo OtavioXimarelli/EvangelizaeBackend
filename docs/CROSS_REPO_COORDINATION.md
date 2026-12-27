@@ -67,7 +67,7 @@ An agent validating changes must:
 - Verify the contract is satisfied by running the relevant tests
 
 **Test commands:**
-- Backend: `./mvnw test` (18 tests)
+- Backend: `./mvnw test` (37 tests)
 - Scraper: `uv run pytest` (37 tests)
 - Frontend: `pnpm check` (lint + typecheck + unit + build)
 
@@ -78,12 +78,10 @@ Environment variables are repo-specific and must not be shared or assumed:
 **Backend:**
 - `MONGODB_URI`, `MONGO_DATABASE`
 - `APP_CORS_ALLOWED_ORIGINS`
-- `LITURGY_IMPORT_TOKEN`
 - `SPRING_PROFILES_ACTIVE`, `PORT`, `JAVA_TOOL_OPTIONS`
 
 **Scraper:**
 - `LITURGY_IMPORT_URL` (backend's internal hostname)
-- `LITURGY_IMPORT_TOKEN` (must match backend)
 - `SCRAPER_DAYS_BEHIND`, `SCRAPER_DAYS_AHEAD`, `SCRAPER_TIMEZONE`
 - `ALERT_DISCORD_WEBHOOK_URL`, `ALERT_WHATSAPP_PHONE`, `ALERT_WHATSAPP_APIKEY`
 
@@ -93,7 +91,6 @@ Environment variables are repo-specific and must not be shared or assumed:
 - `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`
 
 **Shared values:**
-- `LITURGY_IMPORT_TOKEN` must match between backend and scraper
 - `NEXT_PUBLIC_API_BASE_URL` must point at the backend's public domain
 
 ### Rule 8: Internal vs. public URLs
@@ -128,7 +125,7 @@ All three repos deploy as Coolify resources:
 
 Before deploying any contract change:
 
-1. **Backend:** Run `./mvnw test` — all 18 tests must pass
+1. **Backend:** Run `./mvnw test` — all 37 tests must pass
 2. **Scraper:** Run `uv run pytest` — all 37 tests must pass
 3. **Frontend:** Run `pnpm check` — lint, typecheck, tests, build must pass
 4. **Manual verification:**
@@ -145,8 +142,7 @@ When a contract change is needed:
 
 Determine which contract is changing:
 - **Public contract** (`GET /api/v1/liturgy/today` response): Affects backend + frontend
-- **Import contract** (`POST /internal/v1/liturgy/import` request): Affects backend + scraper
-- **Both**: Affects all three repos
+- **Public contract + ingestion**: Affects backend + frontend (ingestion is the in-process sync; there is no manual import endpoint)
 
 ### Step 2: Update the canonical OpenAPI spec
 
@@ -267,7 +263,7 @@ Watch for 7 consecutive days:
 
 **Wrong:** "I'll put all env vars in one place and reference them from all repos."
 
-**Right:** Each repo has its own env vars in Coolify. Only `LITURGY_IMPORT_TOKEN` must match between backend and scraper.
+**Right:** Each repo has its own env vars in Coolify; no secret is shared between the backend and any scraper (ingestion is in-process).
 
 ## Summary
 

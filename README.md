@@ -36,18 +36,11 @@ GET /api/v1/liturgy/today?timezone=America/Sao_Paulo&locale=pt-BR
 Accept: application/json
 ```
 
-O backend calcula a data no fuso pedido e consulta o documento desse dia no MongoDB. A API responde `503 LITURGY_UNAVAILABLE` quando o documento ainda nao foi importado.
+O backend calcula a data no fuso pedido e consulta o documento desse dia no MongoDB. A API responde `503 LITURGY_UNAVAILABLE` quando o documento ainda nao foi sincronizado.
 
-A ingestao de dados liturgicos usa o endpoint protegido:
+A ingestao e automatica (sync agendado a partir da liturgia-diaria v3); nao ha endpoint manual de importacao/sincronizacao nesta fase.
 
-```http
-POST /internal/v1/liturgy/import
-Authorization: Bearer <LITURGY_IMPORT_TOKEN>
-Accept: application/json
-Content-Type: application/json
-```
-
-A arquitetura MVC e o restante do plano estao em `LITURGY_INTEGRATION_PLAN.md`.
+A arquitetura e o restante da operacao estao em `AGENTS.md`.
 
 ## Contrato publico
 
@@ -83,6 +76,20 @@ Valores aceitos:
 
 Nenhum texto catolico e embutido como fallback. A fonte esta definida: CNBB / Edicoes CNBB - Igreja em Oracao como fonte primaria do calendario e do texto, com Vatican News - Palavra do Dia como validacao best-effort. A redistribuicao dos textos liturgicos foi aprovada pelo responsavel do projeto em 2026-09-28 e nao exige licenca formal nem pedido de permissao. Ver `AGENTS.md`.
 
+## Proximo ciclo — contas e sincronizacao
+
+O responsavel pelo produto abriu o Cycle 1 em 2026-11-26. O contrato canonico
+(`openapi/evangelizae-v1.openapi.yml`, `1.1.0-cycle1`) descreve a fase 1A:
+`POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` e
+`GET`/`PATCH /users/me`. Esses endpoints ainda **nao estao implementados**. O
+espelho do contrato no repositorio frontend deve ser atualizado la, nao daqui.
+
+Fora desta fase, ate nova decisao: recuperacao de senha, verificacao de e-mail,
+historico e sincronizacao de oracao, migracao Zustand, preferencias no servidor
+e planos espirituais. As decisoes de implementacao (criptografia do token,
+armazenamento do refresh e provedor de e-mail) ainda dependem de confirmacao.
+A importacao manual da liturgia continua em uso.
+
 ## Configuracao de producao
 
 O Coolify deploya **um unico recurso** Docker Compose com os dois servicos
@@ -95,7 +102,6 @@ Configure no ambiente do recurso:
 SPRING_PROFILES_ACTIVE=prod
 PORT=8080
 APP_CORS_ALLOWED_ORIGINS=https://evangelizae.com
-LITURGY_IMPORT_TOKEN=<token-aleatorio-com-pelo-menos-32-caracteres>
 MONGO_DATABASE=evangelizae
 MONGO_ROOT_USERNAME=evangelizae_root
 MONGO_ROOT_PASSWORD=<openssl rand -hex 32>
@@ -107,14 +113,14 @@ MONGO_APP_PASSWORD=<openssl rand -hex 32>
 a mao. Em prod o Actuator roda na porta propria (`MANAGEMENT_PORT`, padrao 9090)
 e nao e roteado pelo proxy, entao `/actuator/*` fica fora da superficie publica.
 
-Gere o token com `openssl rand -hex 32`. Nao copie `.env.example` diretamente
-para producao: substitua os placeholders e mantenha `.env` fora do controle de
-versao.
+Nao copie `.env.example` diretamente para producao: substitua os placeholders
+e mantenha `.env` fora do controle de versao.
 
-A variavel `LITURGY_IMPORT_URL` deve apontar para `https://api.evangelizae.com/internal/v1/liturgy/import`. Durante a beta esse caminho e alcancavel publicamente: o token bearer e a unica protecao.
+Nesta fase nao ha endpoints administrativos (`/internal/*` nao existe); acesso
+admin chegara com o sistema de contas.
 
-O runbook completo — primeiro deploy, migracao do banco antigo, backup,
-restore e rotacao de token — esta em `deploy/README.md`.
+O runbook completo — primeiro deploy, migracao do banco antigo, backup e
+restore — esta em `deploy/README.md`.
 
 ## Verificacao
 

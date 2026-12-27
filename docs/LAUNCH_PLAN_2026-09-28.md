@@ -6,6 +6,23 @@ separately.
 This document records the plan as decided on 2026-09-28. It is subordinate to
 `AGENTS.md`; where the two disagree, `AGENTS.md` wins.
 
+> **Recovery audit — 2026-12-09.** Phase 5 is still open. On 2026-12-08 the
+> production health endpoint returned `UP`, but `/today` returned
+> `503 LITURGY_UNAVAILABLE` for `2026-12-08`; production CORS, internal bearer
+> rejection and Actuator isolation passed. On 2026-12-09, `/today` returned `200`
+> for the correct date with `provider: CNBB` and `freshness: LIVE`, restoring the
+> current public document, and the same fresh batch also served 2026-12-10 to a
+> `Pacific/Kiritimati` observer. A packaged API + MongoDB 8 test passed a 21-day
+> import, repeat-import idempotency and stable public `fetchedAt`; separate
+> ephemeral Mongo tests passed reconciliation `check → fix → check` and an
+> archive/drop/restore round-trip. Production reconciliation, the offsite backup
+> schedule, fresh-clone Compose startup and the seven-day schedule remain
+> unproven, and the root cause of the earlier gap is still unknown. Future
+> backfill and automation are waiting for recovery of the independent scraper.
+> The strict provider read path and reconciliation invocation have been corrected
+> in the working tree, but the provider change must not be deployed before the
+> production reconciliation gate.
+
 ## 1. Verified state
 
 Everything below was checked by running it, not by reading it. All of it is
@@ -48,6 +65,10 @@ Every clause of its runtime validator was checked against the backend.
 reliability, not features.
 
 ### 3.1 Mass prayers — resolved, no work
+
+**Superseded (2026-12-19):** the liturgia-diaria v3 sync supplies
+`oracoes.coleta/oferendas/comunhao`, so `prayers` stops being permanently `{}`
+once it ships. This section records the CNBB-only pipeline.
 
 `prayers` is permanently `{}`. The CNBB `content` payload contains only `body`,
 `color`, `date`, `details`, `filename`, `leituras`, `title` — no Coleta, no
@@ -207,18 +228,10 @@ stale comment referencing it remained. CI additionally mutates the Mongo
 property key to prove `MongoConnectionPropertiesTest` can still fail — a
 regression test that cannot fail is not a test.
 
-### Phase 5 — Reconcile, deploy, schedule (~1.5h) — **not started**
+### Phase 5 — Reconcile, deploy, schedule (~1.5h) — **superseded**: the reconciliation script was removed with the CNBB-only gate (see `docs/DECISIONS_LITURGIA_DIARIA_SYNC.md`); the in-process sync now upserts by ISO date with the correct provider
 
-1. Run the reconciliation gate. It is a script, not a judgement call:
-   ```bash
-   docker compose exec -T -e RECONCILE_MODE=check mongo mongosh \
-     -u "$MONGO_APP_USERNAME" -p "$MONGO_APP_PASSWORD" \
-     --authenticationDatabase "$MONGO_DATABASE" --quiet \
-     deploy/reconcile-liturgical-days.js
-   ```
-   Repair with `RECONCILE_MODE=fix` (backfills `provider` from the stored
-   `PRIMARY` source, never invents one) and re-run the gate until it passes. See
-   `deploy/README.md`.
+1. ~~Run the reconciliation gate.~~ Removed with the CNBB-only gate; the sync
+   upserts by ISO date with the correct provider. See `deploy/README.md`.
 2. Backfill `today-7 … today+13`.
 3. Deploy. Confirm the strict provider path returns 200, not 503.
 4. Install the daily cron from `deploy/README.md`, deliberately off the hour, and
@@ -238,17 +251,26 @@ unreconciled collection takes `/pt/liturgy` dark.
 - [x] 400-day scan (2026-01-01 → 2027-02-04): 400/400, no `EMPTY-TEXT`
 - [x] Fixtures cover all three broken dates, including the Gospel-citation
       assertion
-- [ ] 21-day import returns `SUCCESS` with `processed == 21` — needs a live API
-- [ ] Re-import leaves the document count unchanged — needs a live API
-- [ ] Public GET returns `freshness: LIVE`, `provider: CNBB`, every reading
-      non-empty — needs production
+- [x] 21-day import returns `SUCCESS` with `processed == 21` — packaged API +
+      ephemeral MongoDB 8, 2026-12-09 (`created == 21`)
+- [x] Re-import leaves the document count unchanged — same real API/Mongo test
+      (`updated == 21`, 21 documents)
+- [x] Public GET returns `freshness: LIVE`, `provider: CNBB`, every reading
+      non-empty — production 2026-12-09 and 2026-12-10, checked 2026-12-09
 - [x] No document can be served with a missing or `mongodb` provider
+- [x] Reconciliation `check → fix → check` passes against ephemeral MongoDB 8;
+      the production gate remains separate below
+- [x] Mongo archive/gzip/drop/restore round-trip passes against ephemeral
+      MongoDB 8, including both liturgy and reflection collections
 - [x] Scraper exits `0` on success and `1` on any failure, retries
-      429/5xx/timeout, logs `X-Request-Id` and `importId`
-- [x] Backend and scraper tests green (18 + 36), both wired into CI
+      429/5xx/timeout, logs `X-Request-Id` and `importId` — historical evidence;
+      revalidate in the recovered scraper repository
+- [x] Backend and scraper tests green (18 + 36), both wired into CI — historical
+      evidence; the current working-tree backend has 37 passing tests
 - [ ] `compose.yml` starts clean from a fresh clone with only `.env` populated
 - [ ] Mongo authentication on, no host port, no volume loss on `up -d`
 - [ ] Production collection reconciled before the strict provider path ships
+- [ ] Production/offsite backup schedule installed and its restore verified
 - [ ] Daily job green for 7 consecutive days
 
 The unchecked items all need a running stack or production access; they are

@@ -180,7 +180,6 @@ EvangelizaeBackend/
 ├── deploy/
 │   ├── Caddyfile                               # Local dev proxy
 │   ├── mongo-init.js                           # Local dev Mongo init
-│   ├── reconcile-liturgical-days.js            # Production reconciliation script
 │   └── README.md                               # Local dev runbook
 ├── compose.yml                                 # Local dev stack (NOT for production)
 ├── Dockerfile                                  # Coolify build
@@ -1204,6 +1203,10 @@ Example: `c88x7bp31cnnx2woh0c892ft-010619514887`
 ---
 
 ## Appendix C: Known Fidelity Gaps
+
+**Superseded in part (2026-12-19):** the liturgia-diaria v3 sync
+supplies Mass prayers and full celebration
+titles, closing gaps 1 and 2 once it ships.
 
 These are accepted limitations, not bugs:
 
