@@ -21,13 +21,27 @@ paths:
       operationId: getDailyLiturgy
       summary: Retorna a liturgia catolica da data atual no fuso horario solicitado.
       parameters:
+        - name: X-Timezone
+          in: header
+          required: false
+          description: Fuso IANA (ex. America/Sao_Paulo). Obrigatorio na ausencia do fallback deprecado `timezone` em query.
+          schema: {type: string, example: America/Sao_Paulo}
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Locale preferido; apenas a primeira tag e usada (ex. `pt-BR,pt;q=0.9` -> `pt-BR`). Obrigatorio na ausencia do fallback deprecado `locale` em query.
+          schema: {type: string, example: pt-BR}
         - name: timezone
           in: query
-          required: true
+          required: false
+          deprecated: true
+          description: Deprecado; use o header X-Timezone (header tem precedencia).
           schema: {type: string, example: America/Sao_Paulo}
         - name: locale
           in: query
-          required: true
+          required: false
+          deprecated: true
+          description: Deprecado; use o header Accept-Language (header tem precedencia).
           schema: {type: string, enum: [pt-BR]}
       responses:
         '200':

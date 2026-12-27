@@ -3,7 +3,9 @@ package org.evangelizae.api.liturgy.controller;
 import org.evangelizae.api.liturgy.model.DailyLiturgy;
 import org.evangelizae.api.liturgy.service.LiturgyService;
 import org.springframework.http.MediaType;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,9 +22,18 @@ public class LiturgyController {
 
     @GetMapping("/today")
     public DailyLiturgy getToday(
-            @RequestParam String timezone,
-            @RequestParam String locale
+            @RequestHeader(value = "X-Timezone", required = false) String timezoneHeader,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
+            // Deprecated fallback: headers above take precedence.
+            @RequestParam(required = false) String timezone,
+            @RequestParam(required = false) String locale
     ) {
-        return liturgyService.getToday(timezone, locale);
+        return liturgyService.getToday(
+                StringUtils.hasText(timezoneHeader) ? timezoneHeader.trim() : timezone,
+                StringUtils.hasText(acceptLanguage) ? primaryLanguageTag(acceptLanguage) : locale);
+    }
+
+    private static String primaryLanguageTag(String acceptLanguage) {
+        return acceptLanguage.split(",")[0].split(";")[0].trim();
     }
 }

@@ -78,7 +78,7 @@ The frontend needs **exactly one** endpoint. Everything else it renders — the 
 
 Shipped in the MVP:
 
-- `GET /api/v1/liturgy/today?timezone=&locale=` — the only public product endpoint.
+- `GET /api/v1/liturgy/today` with `X-Timezone` + `Accept-Language` headers (deprecated `?timezone=&locale=` query fallback retained until the frontend migrates) — the only public product endpoint.
 - `GET /api/v1/health` — public liveness.
 - In-process scheduled sync against the liturgia-diaria v3 API.
 

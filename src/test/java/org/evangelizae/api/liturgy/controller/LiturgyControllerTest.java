@@ -53,8 +53,8 @@ class LiturgyControllerTest {
                         "A liturgia não está disponível para o dia de 2026-09-24"));
 
         mockMvc.perform(get("/api/v1/liturgy/today")
-                        .queryParam("timezone", "America/Sao_Paulo")
-                        .queryParam("locale", "pt-BR"))
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("LITURGY_UNAVAILABLE"))
                 .andExpect(jsonPath("$.message").value(
@@ -68,8 +68,8 @@ class LiturgyControllerTest {
                 .thenThrow(new InvalidLiturgyRequestException("locale must be pt-BR"));
 
         mockMvc.perform(get("/api/v1/liturgy/today")
-                        .queryParam("timezone", "America/Sao_Paulo")
-                        .queryParam("locale", "en-US"))
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "en-US"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
@@ -80,11 +80,41 @@ class LiturgyControllerTest {
                 .thenThrow(new DataAccessResourceFailureException("Timed out connecting to mongo:27017"));
 
         mockMvc.perform(get("/api/v1/liturgy/today")
-                        .queryParam("timezone", "America/Sao_Paulo")
-                        .queryParam("locale", "pt-BR"))
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("STORAGE_UNAVAILABLE"))
                 .andExpect(jsonPath("$.message").value("Storage is temporarily unavailable"));
+    }
+
+    @Test
+    void fallsBackToDeprecatedQueryParamsAndHeadersTakePrecedence() throws Exception {
+        when(liturgyService.getToday("America/Sao_Paulo", "pt-BR"))
+                .thenThrow(new LiturgyUnavailableException("unavailable"));
+
+        // Deprecated query fallback still works.
+        mockMvc.perform(get("/api/v1/liturgy/today")
+                        .queryParam("timezone", "America/Sao_Paulo")
+                        .queryParam("locale", "pt-BR"))
+                .andExpect(status().isServiceUnavailable());
+
+        // Headers win over conflicting query params; first Accept-Language tag is used.
+        mockMvc.perform(get("/api/v1/liturgy/today")
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
+                        .queryParam("timezone", "Europe/London")
+                        .queryParam("locale", "en-US"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void rejectsMissingTimezoneAndLocaleHeaders() throws Exception {
+        when(liturgyService.getToday(null, null))
+                .thenThrow(new InvalidLiturgyRequestException("timezone is required"));
+
+        mockMvc.perform(get("/api/v1/liturgy/today"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     @Test
@@ -115,8 +145,8 @@ class LiturgyControllerTest {
         ));
 
         mockMvc.perform(get("/api/v1/liturgy/today")
-                        .queryParam("timezone", "America/Sao_Paulo")
-                        .queryParam("locale", "pt-BR"))
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reflection").doesNotExist());
     }

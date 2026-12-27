@@ -40,11 +40,13 @@ A ingestão é automática, não manual: um sync agendado dentro do próprio pro
 ## Endpoint público
 
 ```http
-GET /api/v1/liturgy/today?timezone=America/Sao_Paulo&locale=pt-BR
+GET /api/v1/liturgy/today
+X-Timezone: America/Sao_Paulo
+Accept-Language: pt-BR
 Accept: application/json
 ```
 
-Ambos os parâmetros são obrigatórios: `timezone` é um fuso IANA (`America/Sao_Paulo`) e `locale` aceita apenas `pt-BR`. Sem autenticação e sem corpo. Respostas: `200` com o `DailyLiturgy`, `400` para fuso/locale inválidos, `503` quando o dia ainda não foi sincronizado (ou o Mongo está indisponível).
+`X-Timezone` (fuso IANA) e `Accept-Language` (apenas `pt-BR`; primeira tag) são obrigatórios via headers — pensados para o app mobile. Os antigos `?timezone=&locale=` seguem como fallback deprecado (headers têm precedência) até o frontend migrar. Sem autenticação e sem corpo. Respostas: `200` com o `DailyLiturgy`, `400` para fuso/locale inválidos, `503` quando o dia ainda não foi sincronizado (ou o Mongo está indisponível).
 
 O health check público fica em `GET /api/v1/health`; em produção o Actuator roda em porta própria (`MANAGEMENT_PORT`, padrão 9090) e não é roteado pelo proxy.
 
@@ -119,7 +121,7 @@ A API inicia em `http://localhost:8080/api/v1`. No IntelliJ, use a configuraçã
 Com o sync habilitado (`LITURGY_SYNC_ENABLED=true`), aguarde o próximo tick do cron e confira:
 
 ```bash
-curl -s "http://localhost:8080/api/v1/liturgy/today?timezone=America/Sao_Paulo&locale=pt-BR"
+curl -s http://localhost:8080/api/v1/liturgy/today -H "X-Timezone: America/Sao_Paulo" -H "Accept-Language: pt-BR"
 ```
 
 Também é possível executar sem Maven local:
