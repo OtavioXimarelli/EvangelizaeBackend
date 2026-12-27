@@ -1,13 +1,10 @@
 package org.evangelizae.api.config;
 
+import java.time.Duration;
 import java.util.List;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-
+import jakarta.validation.constraints.*;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -17,10 +14,24 @@ public record AppProperties(
         @Valid @NotNull Cors cors,
         @Valid @NotNull Liturgy liturgy
 ) {
-    public record Cors(@NotEmpty List<@NotBlank String> allowedOrigins) {}
-
-    public record Liturgy(@Valid @NotNull Import importConfig) {
-        public record Import(
-                @NotBlank @Size(min = 32, message = "import token must be at least 32 characters") String token) {}
+    public record Cors(@NotEmpty List<@NotBlank String> allowedOrigins) {
     }
+
+    public record Liturgy(@Valid @NotNull Sync sync) {
+
+        public record Sync(
+                boolean enabled,
+                @NotBlank String baseUrl,
+                @NotBlank String cron,
+                @Min(0) int windowBeforeDays,
+                @Min(0) int windowAfterDays,
+                @NotNull Duration connectTimeout,
+                @NotNull Duration readTimeout,
+                @NotNull String providerName,
+                @Min(1) int retentionDays
+        ) {
+        }
+    }
+
+
 }

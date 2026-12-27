@@ -1,11 +1,21 @@
 openapi: 3.1.0
 info:
   title: Evangelizae API
-  version: 1.0.0-beta.1
-  description: API canonica do backend Java/Spring do Evangelizae.
+  version: 1.2.0-beta
+  description: API canonica do backend Java/Spring do Evangelizae. Inclui o contrato do Cycle 1A (auth), ainda nao implementado, e os campos aditivos da liturgia diaria sincronizada (prayers preenchido, antiphons).
 servers:
   - url: http://localhost:8080/api/v1
 paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Retorna o estado de liveness da API.
+      responses:
+        '200':
+          description: API disponivel.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthStatus'}
   /liturgy/today:
     get:
       operationId: getDailyLiturgy
@@ -35,156 +45,207 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
-  /internal/v1/liturgy/import:
-    servers:
-      - url: http://localhost:8080
+  /auth/register:
     post:
-      operationId: importLiturgy
-      summary: Importa um lote da liturgia.
-      security:
-        - bearerAuth: []
+      operationId: registerUser
+      summary: Cria uma conta local e retorna tokens de acesso.
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/LiturgyImportRequest'}
+            schema: {$ref: '#/components/schemas/RegisterRequest'}
       responses:
-        '200':
-          description: Lote processado.
+        '201':
+          description: Conta criada; refresh token enviado no cookie.
+          headers:
+            Set-Cookie:
+              description: Refresh token httpOnly, Secure, SameSite=Strict.
+              schema: {type: string}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/LiturgyImportResponse'}
-        '400':
-          description: JSON ou envelope invalido.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-        '401':
-          description: Bearer token ausente ou malformado.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-        '403':
-          description: Bearer token invalido.
+              schema: {$ref: '#/components/schemas/TokenPair'}
+        '409':
+          description: Email ja cadastrado (EMAIL_TAKEN).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
         '422':
-          description: Conteudo liturgico invalido.
+          description: Payload invalido.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
-  /internal/v1/reflections:
-    servers:
-      - url: http://localhost:8080
-    get:
-      operationId: listReflections
-      summary: List reflections in a date range (admin UI).
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: from
-          in: query
-          required: true
-          schema: {type: string, format: date}
-        - name: to
-          in: query
-          required: true
-          schema: {type: string, format: date}
-      responses:
-        '200':
-          description: Reflections in range, ordered by date.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReflectionsListResponse'}
-        '400':
-          description: Invalid range (from > to, or span > 62 days).
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-        '401':
-          description: Missing/malformed bearer token.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-        '403':
-          description: Invalid bearer token.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-  /internal/v1/reflections/{date}:
-    servers:
-      - url: http://localhost:8080
-    put:
-      operationId: upsertReflection
-      summary: Create or replace the reflection for a date (idempotent).
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: date
-          in: path
-          required: true
-          schema: {type: string, format: date}
+  /auth/login:
+    post:
+      operationId: loginUser
+      summary: Autentica email e senha e retorna tokens de acesso.
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ReflectionUpsertRequest'}
+            schema: {$ref: '#/components/schemas/LoginRequest'}
       responses:
         '200':
-          description: Saved (created or updated).
+          description: Autenticado; refresh token enviado no cookie.
+          headers:
+            Set-Cookie:
+              description: Refresh token httpOnly, Secure, SameSite=Strict.
+              schema: {type: string}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/DailyReflection'}
+              schema: {$ref: '#/components/schemas/TokenPair'}
         '401':
-          description: Missing/malformed bearer token.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
-        '403':
-          description: Invalid bearer token.
+          description: Credenciais invalidas.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
         '422':
-          description: Blank text/attribution or invalid payload.
+          description: Payload invalido.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
-    delete:
-      operationId: deleteReflection
-      summary: Delete the reflection for a date.
-      security:
-        - bearerAuth: []
+  /auth/refresh:
+    post:
+      operationId: refreshAccessToken
+      summary: Rotaciona o refresh token e emite um novo access token.
       parameters:
-        - name: date
-          in: path
+        - name: refreshToken
+          in: cookie
           required: true
-          schema: {type: string, format: date}
+          schema: {type: string}
+      responses:
+        '200':
+          description: Novo access token; novo refresh token no cookie.
+          headers:
+            Set-Cookie:
+              description: Refresh token rotacionado.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccessToken'}
+        '401':
+          description: Refresh token ausente, expirado ou revogado (REFRESH_EXPIRED).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+  /auth/logout:
+    post:
+      operationId: logoutUser
+      summary: Revoga o refresh token atual.
+      parameters:
+        - name: refreshToken
+          in: cookie
+          required: true
+          schema: {type: string}
       responses:
         '204':
-          description: Deleted.
-        '404':
-          description: No reflection for that date.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApiError'}
+          description: Sessao encerrada.
         '401':
-          description: Missing/malformed bearer token.
+          description: Refresh token ausente, expirado ou revogado.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
-        '403':
-          description: Invalid bearer token.
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      summary: Retorna o usuario autenticado.
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          description: Usuario autenticado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401':
+          description: Access token ausente, expirado ou invalido.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+    patch:
+      operationId: updateCurrentUser
+      summary: Atualiza nome e locale do usuario autenticado.
+      security:
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserRequest'}
+      responses:
+        '200':
+          description: Usuario atualizado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401':
+          description: Access token ausente, expirado ou invalido.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '422':
+          description: Payload invalido.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
 components:
   securitySchemes:
-    bearerAuth:
+    userBearer:
       type: http
       scheme: bearer
+      bearerFormat: JWT
+      description: Access token do Cycle 1A, emitido por /auth/login ou /auth/refresh.
   schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, example: UP}
+    RegisterRequest:
+      type: object
+      required: [email, password, fullName]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string, format: password, minLength: 12, maxLength: 128}
+        fullName: {type: string, minLength: 1, maxLength: 200}
+        preferredLocale: {type: string, enum: [pt-BR], default: pt-BR}
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: {type: string, format: email}
+        password: {type: string, format: password}
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: {type: string}
+        tokenType: {type: string, enum: [Bearer]}
+        expiresIn: {type: integer, example: 900}
+    TokenPair:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: {type: string}
+        tokenType: {type: string, enum: [Bearer]}
+        expiresIn: {type: integer, example: 900}
+    User:
+      type: object
+      required: [id, email, fullName, preferredLocale, roles, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, format: email}
+        fullName: {type: string}
+        preferredLocale: {type: string, enum: [pt-BR]}
+        roles:
+          type: array
+          items: {type: string, enum: [ROLE_USER]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    UpdateUserRequest:
+      type: object
+      properties:
+        fullName: {type: string, minLength: 1, maxLength: 200}
+        preferredLocale: {type: string, enum: [pt-BR]}
     DailyLiturgy:
       type: object
       required: [date, title, color, prayers, groups, source]
@@ -226,6 +287,12 @@ components:
             freshness: {type: string, enum: [LIVE, CACHED]}
         reflection:
           $ref: '#/components/schemas/LiturgyReflection'
+        antiphons:
+          type: object
+          description: Antifonas da celebracao principal; ausente quando a fonte nao as fornece.
+          properties:
+            entrance: {type: string}
+            communion: {type: string}
     LiturgyReflection:
       type: object
       required: [text, attribution]
@@ -233,41 +300,6 @@ components:
         text: {type: string, minLength: 1, maxLength: 20000}
         attribution: {type: string, minLength: 1, maxLength: 300}
         reference: {type: string, maxLength: 120}
-    DailyReflection:
-      type: object
-      required: [date, text, attribution, updatedAt]
-      properties:
-        date: {type: string, format: date}
-        text: {type: string}
-        attribution: {type: string}
-        reference: {type: string}
-        createdAt: {type: string, format: date-time}
-        updatedAt: {type: string, format: date-time}
-    ReflectionsListResponse:
-      type: object
-      required: [reflections]
-      properties:
-        reflections:
-          type: array
-          items: {$ref: '#/components/schemas/DailyReflection'}
-    ReflectionUpsertRequest:
-      type: object
-      required: [text, attribution]
-      properties:
-        text: {type: string, minLength: 1, maxLength: 20000}
-        attribution: {type: string, minLength: 1, maxLength: 300}
-        reference: {type: string, maxLength: 120}
-    LiturgyImportRequest:
-      type: object
-      required: [schemaVersion, scrapedAt, period, days]
-      properties:
-        schemaVersion: {type: string, enum: ['1.0']}
-        scrapedAt: {type: string, format: date-time}
-        period: {$ref: '#/components/schemas/ImportPeriod'}
-        days:
-          type: array
-          minItems: 1
-          items: {$ref: '#/components/schemas/ImportLiturgicalDay'}
     ImportPeriod:
       type: object
       required: [from, to]
@@ -342,26 +374,6 @@ components:
         warnings:
           type: array
           items: {type: string}
-    LiturgyImportResponse:
-      type: object
-      required: [importId, status, received, processed, created, updated, unchanged, failed]
-      properties:
-        importId: {type: string, format: uuid}
-        status: {type: string, enum: [SUCCESS, PARTIAL]}
-        received: {type: integer}
-        processed: {type: integer}
-        created: {type: integer}
-        updated: {type: integer}
-        unchanged: {type: integer}
-        failed:
-          type: array
-          items:
-            type: object
-            required: [date, code, message]
-            properties:
-              date: {type: string, format: date}
-              code: {type: string}
-              message: {type: string}
     ApiError:
       type: object
       required: [timestamp, status, error, code, message, path]

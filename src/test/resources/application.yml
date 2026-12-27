@@ -12,8 +12,16 @@ app:
   cors:
     allowed-origins: http://localhost:3000
   liturgy:
-    import-config:
-      token: test-import-token-with-at-least-32-chars-1234567890
+    sync:
+      enabled: false
+      base-url: https://liturgia.up.railway.app
+      cron: "0 10 5,8,11,14 * * *"
+      window-before-days: 1
+      window-after-days: 6
+      connect-timeout: 2s
+      read-timeout: 10s
+      provider-name: LITURGIA_DIARIA
+      retention-days: 90
 
 management:
   health:

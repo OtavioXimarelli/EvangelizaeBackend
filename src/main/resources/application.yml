@@ -6,7 +6,10 @@ spring:
   # driver silently falls back to mongodb://localhost/test, ignoring MONGODB_URI
   # entirely. Verified against spring-boot-mongodb 4.1.1 configuration metadata.
   mongodb:
-    uri: ${MONGODB_URI}
+    # Default is for local/IDE runs without env; compose always sets MONGODB_URI.
+    # Without a default, an unset env var binds "" and the driver fails with
+    # "connection string must start with mongodb://".
+    uri: ${MONGODB_URI:mongodb://localhost:27017/evangelizae}
   data:
     mongodb:
       database: ${MONGO_DATABASE:evangelizae}
@@ -49,5 +52,13 @@ app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
   liturgy:
-    import-config:
-      token: ${LITURGY_IMPORT_TOKEN}
+    sync:
+      enabled: ${LITURGY_SYNC_ENABLED:false}
+      base-url: ${LITURGIA_DIARIA_BASE_URL:https://liturgia.up.railway.app}
+      cron: ${LITURGY_SYNC_CRON:0 10 5,8,11,14 * * *}
+      window-before-days: 1
+      window-after-days: 6
+      connect-timeout: 2s
+      read-timeout: 10s
+      provider-name: LITURGIA_DIARIA
+      retention-days: 90
