@@ -8,6 +8,15 @@ Três princípios governam o produto:
 - **Communio** — nenhum mecanismo de engajamento: sem streaks por recompensa, sem ranking, sem rede social.
 - **Missio** — o app existe para enviar as pessoas de volta à vida paroquial, não para retê-las.
 
+## Repositórios
+
+| Repositório | O que é |
+|---|---|
+| [evangelizae_app](https://github.com/OtavioXimarelli/evangelizae_app) | Aplicativo móvel (Flutter) — consumidor desta API |
+| [Evangelizae](https://github.com/OtavioXimarelli/Evangelizae) | Frontend web (PWA) — consumidor desta API |
+
+Cada repositório é implantável de forma independente; o contrato que os liga é o OpenAPI deste repo (`openapi/evangelizae-v1.openapi.yml`), espelhado no frontend.
+
 ## O que a API entrega
 
 Um único endpoint público com a liturgia completa do dia no fuso solicitado:
