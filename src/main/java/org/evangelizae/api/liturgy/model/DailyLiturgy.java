@@ -12,7 +12,8 @@ public record DailyLiturgy(
         LiturgyPrayers prayers,
         List<LiturgyGroup> groups,
         LiturgySource source,
-        @JsonInclude(JsonInclude.Include.NON_NULL) LiturgyReflection reflection
+        @JsonInclude(JsonInclude.Include.NON_NULL) LiturgyReflection reflection,
+        @JsonInclude(JsonInclude.Include.NON_NULL) LiturgyAntiphons antiphons
 ) {
 }
 

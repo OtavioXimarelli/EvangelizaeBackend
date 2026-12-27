@@ -37,6 +37,8 @@ import org.evangelizae.api.reflection.repository.DailyReflectionDocument;
 import org.evangelizae.api.reflection.repository.DailyReflectionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,7 +109,7 @@ class LiturgyServiceTest {
     }
 
     @Test
-    void importsAlternativeReadingsAsExtraItems() {
+    void importsAlternativeReadingsUnderParentKind() {
         var day = validDay(LocalDate.parse("2026-09-24"), List.of(
                 new Reading(ReadingType.FIRST_READING, "Jo 11,19-27 ou Lc 10,38-42", "Primeira leitura",
                         null, null, List.of(
@@ -123,7 +125,7 @@ class LiturgyServiceTest {
         var captor = ArgumentCaptor.forClass(LiturgicalDayDocument.class);
         verify(repository).save(captor.capture());
         assertThat(captor.getValue().readings()).extracting(LiturgicalDayDocument.Reading::kind)
-                .containsExactly(ReadingKind.EXTRA.name(), ReadingKind.EXTRA.name());
+                .containsExactly(ReadingKind.FIRST_READING.name(), ReadingKind.FIRST_READING.name());
     }
 
     @Test
@@ -146,6 +148,8 @@ class LiturgyServiceTest {
                         new Reading(ReadingType.GOSPEL, "Mt 11,11-15", "Evangelho", null, "Texto", null))),
                 List.of(new Source(SourceName.CNBB, SourceRole.PRIMARY, null, NOW, null, "invalid")),
                 new Validation(ValidationStatus.VALID, 1, List.of()),
+                null,
+                null,
                 null
         );
 
@@ -172,6 +176,22 @@ class LiturgyServiceTest {
                 List.of(persistedReading("FIRST_READING", "Primeira leitura")),
                 Instant.parse("2026-09-24T01:30:00Z"),
                 null
+        );
+        when(repository.findByDate(LocalDate.parse("2026-09-23"))).thenReturn(Optional.of(document));
+
+        assertThatThrownBy(() -> service().getToday("America/Sao_Paulo", "pt-BR"))
+                .isInstanceOf(LiturgyUnavailableException.class)
+                .hasMessageContaining("does not declare its source");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "mongodb", "UNKNOWN"})
+    void returnsUnavailableWhenTheProviderIsNotCnbb(String provider) {
+        var document = document(
+                LocalDate.parse("2026-09-23"),
+                List.of(persistedReading("FIRST_READING", "Primeira leitura")),
+                Instant.parse("2026-09-24T01:30:00Z"),
+                provider
         );
         when(repository.findByDate(LocalDate.parse("2026-09-23"))).thenReturn(Optional.of(document));
 
@@ -253,6 +273,8 @@ class LiturgyServiceTest {
                         null,
                         CONTENT_HASH)),
                 new Validation(ValidationStatus.VALID, 1, List.of()),
+                null,
+                null,
                 null
         );
     }
@@ -288,7 +310,9 @@ class LiturgyServiceTest {
                 fetchedAt,
                 NOW.minusSeconds(3600),
                 NOW,
-                NOW
+                NOW,
+                null,
+                null
         );
     }
 

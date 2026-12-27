@@ -22,12 +22,21 @@ public record LiturgyImportRequest(
     public record LiturgicalDay(
             @NotNull LocalDate date,
             @NotNull @Valid Celebration celebration,
-            @NotNull @Valid LiturgicalSeason liturgicalSeason,
+            @Valid LiturgicalSeason liturgicalSeason,
             @NotNull @Valid Parts parts,
             @NotEmpty List<@NotNull @Valid Source> sources,
             @NotNull @Valid Validation validation,
-            String note
+            String note,
+            @Valid Prayers prayers,
+            @Valid Antiphons antiphons
     ) {
+    }
+
+
+    public record Prayers(String collect, String offerings, String communion) {
+    }
+
+    public record Antiphons(String entrance, String communion) {
     }
 
     public record Celebration(
@@ -93,7 +102,8 @@ public record LiturgyImportRequest(
 
     public enum SourceName {
         CNBB,
-        VATICAN_NEWS
+        VATICAN_NEWS,
+        LITURGIA_DIARIA
     }
 
     public enum SourceRole {

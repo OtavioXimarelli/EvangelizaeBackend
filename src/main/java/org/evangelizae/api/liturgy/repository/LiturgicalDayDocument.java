@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.evangelizae.api.liturgy.model.LiturgyImportRequest.Prayers;
+import org.evangelizae.api.liturgy.model.LiturgyImportRequest.Antiphons;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -25,7 +27,9 @@ public record LiturgicalDayDocument(
         Instant fetchedAt,
         Instant createdAt,
         Instant updatedAt,
-        Instant lastVerifiedAt
+        Instant lastVerifiedAt,
+        Prayers prayers,
+        Antiphons antiphons
 ) {
     public record Reading(
             String kind,

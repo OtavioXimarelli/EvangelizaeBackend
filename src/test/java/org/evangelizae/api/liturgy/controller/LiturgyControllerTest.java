@@ -110,6 +110,7 @@ class LiturgyControllerTest {
                 List.of(new LiturgyGroup(ReadingKind.GOSPEL,
                         List.of(new LiturgyReading("Evangelho", "Mt 11,11-15", "Texto", null)))),
                 new LiturgySource("CNBB", Instant.parse("2026-09-24T01:00:00Z"), LiturgySource.Freshness.LIVE),
+                null,
                 null
         ));
 
