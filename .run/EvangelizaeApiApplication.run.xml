@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="EvangelizaeApiApplication (local debug)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="SPRING_BOOT_MAIN_CLASS" value="org.evangelizae.api.EvangelizaeApiApplication" />
+    <module name="evangelizae-api" />
+    <!-- Mirrors local .env values; requires compose mongo plus mongo-setup run once. -->
+    <envs>
+      <env name="MONGODB_URI" value="mongodb://evangelizae:local-app-password@localhost:27017/evangelizae?authSource=evangelizae" />
+      <env name="MONGO_DATABASE" value="evangelizae" />
+      <env name="APP_CORS_ALLOWED_ORIGINS" value="http://localhost:3000,http://127.0.0.1:3000" />
+      <env name="LITURGY_SYNC_ENABLED" value="true" />
+      <env name="LITURGIA_DIARIA_BASE_URL" value="https://liturgia.up.railway.app" />
+      <env name="LITURGY_SYNC_CRON" value="0 */2 * * * *" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

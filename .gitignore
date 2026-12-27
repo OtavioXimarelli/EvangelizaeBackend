@@ -8,4 +8,5 @@ target/
 *.iml
 *.log
 .env
+compose.override.yml
 
