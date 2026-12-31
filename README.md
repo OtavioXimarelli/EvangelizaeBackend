@@ -2,6 +2,8 @@
 
 **Evangelizae** é um companheiro católico gratuito e de código aberto para a oração diária. Este repositório é o backend: ele sincroniza automaticamente a liturgia do dia a partir da API liturgia-diaria (v3), armazena um documento normalizado por dia no MongoDB e serve o dia de hoje ao frontend — sem inventar conteúdo e sem apresentar um dia antigo como se fosse o atual.
 
+> **Teste fechado:** o Evangelizae está atualmente em fase de teste fechado. Se você quiser testar o aplicativo, entre em contato com [@OtavioXimarelli](https://github.com/OtavioXimarelli) pelo GitHub.
+
 Três princípios governam o produto:
 
 - **Veritas** — nenhum texto devocional fabricado, nenhum calendário inventado.
