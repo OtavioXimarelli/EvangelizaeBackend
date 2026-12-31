@@ -1,27 +1,29 @@
 # Evangelizae API
 
-**Evangelizae** é um companheiro católico gratuito e de código aberto para a oração diária. Este repositório é o backend: ele sincroniza automaticamente a liturgia do dia a partir da API liturgia-diaria (v3), armazena um documento normalizado por dia no MongoDB e serve o dia de hoje ao frontend — sem inventar conteúdo e sem apresentar um dia antigo como se fosse o atual.
+O **Evangelizae** é um companheiro católico gratuito e de código aberto para ajudar na oração de cada dia. Seu propósito é ajudar as pessoas a encontrar tempo para rezar e participar da vida da Igreja, não prendê-las a uma tela. Este repositório contém a API: ela sincroniza a liturgia pela liturgia-diaria (v3), armazena um documento por dia no MongoDB e entrega os textos ao aplicativo sem inventar conteúdo nem apresentar o dia errado como o atual.
 
-> **Teste fechado:** o Evangelizae está atualmente em fase de teste fechado. Se você quiser testar o aplicativo, entre em contato com [@OtavioXimarelli](https://github.com/OtavioXimarelli) pelo GitHub.
+> **Teste fechado:** o aplicativo ainda está em teste fechado. Para participar, entre em contato com o [responsável pelo projeto](https://github.com/OtavioXimarelli) pelo GitHub.
 
-Três princípios governam o produto:
+O projeto segue três princípios:
 
-- **Veritas** — nenhum texto devocional fabricado, nenhum calendário inventado.
-- **Communio** — nenhum mecanismo de engajamento: sem streaks por recompensa, sem ranking, sem rede social.
-- **Missio** — o app existe para enviar as pessoas de volta à vida paroquial, não para retê-las.
+- **Veritas** — sem textos devocionais ou datas do calendário litúrgico inventados.
+- **Communio** — oração sem competição: sem recompensas, rankings ou rede social.
+- **Missio** — um convite à comunidade e à vida paroquial, sem substituir a Igreja.
+
+O [aplicativo móvel](https://github.com/OtavioXimarelli/evangelizae_app) e o [frontend web](https://github.com/OtavioXimarelli/Evangelizae) reúnem a liturgia diária e a oração do terço em uma experiência simples e respeitosa. Preferências e práticas pessoais permanecem no dispositivo nesta fase; esta API cuida somente dos dados litúrgicos de que os aplicativos precisam. A proposta é apoiar uma rotina de oração sem transformar a fé em métricas nem substituir a comunidade paroquial.
 
 ## Repositórios
 
-| Repositório | O que é |
-|---|---|
+| Repositório                                                            | O que é                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------- |
 | [evangelizae_app](https://github.com/OtavioXimarelli/evangelizae_app) | Aplicativo móvel (Flutter) — consumidor desta API |
-| [Evangelizae](https://github.com/OtavioXimarelli/Evangelizae) | Frontend web (PWA) — consumidor desta API |
+| [Evangelizae](https://github.com/OtavioXimarelli/Evangelizae)          | Frontend web (PWA) — consumidor desta API         |
 
-Cada repositório é implantável de forma independente; o contrato que os liga é o OpenAPI deste repo (`openapi/evangelizae-v1.openapi.yml`), espelhado no frontend.
+O aplicativo, o frontend web e esta API são mantidos em repositórios independentes. O contrato entre eles é o OpenAPI deste repositório (`openapi/evangelizae-v1.openapi.yml`), espelhado no frontend.
 
 ## O que a API entrega
 
-Endpoints públicos de leitura com a liturgia completa no fuso solicitado:
+A API serve a liturgia completa no fuso solicitado por dois endpoints públicos de leitura:
 
 - **Dia atual** em `GET /api/v1/liturgy/today`.
 - **Janela de sete dias** em `GET /api/v1/liturgy/week` (`hoje` no fuso solicitado + os seis dias seguintes), com os mesmos campos de `DailyLiturgy` para cada dia.
@@ -29,10 +31,10 @@ Endpoints públicos de leitura com a liturgia completa no fuso solicitado:
 - **Leituras agrupadas** (`FIRST_READING`, `SECOND_READING`, `PSALM`, `GOSPEL`, `EXTRA`) com título, referência, texto e **refrão do salmo**; formas longa e curta de uma leitura são itens irmãos do mesmo grupo.
 - **Orações da missa** preenchidas (coleta, oferendas, comunhão) e **antífonas** de entrada e comunhão quando a fonte as fornece.
 - **Cor litúrgica** e título da celebração principal do dia.
-- **`503 LITURGY_UNAVAILABLE` honesto** quando o dia ainda não foi sincronizado — ontem nunca é servido como hoje. Na janela, qualquer um dos sete dias ausente ou inválido faz a resposta inteira falhar.
+- **`503 LITURGY_UNAVAILABLE`** **honesto** quando o dia ainda não foi sincronizado — ontem nunca é servido como hoje. Na janela, qualquer um dos sete dias ausente ou inválido faz a resposta inteira falhar.
 - **Fonte declarada** em toda resposta (`source.provider`, ex.: `LITURGIA_DIARIA`), sem alegação de endosso institucional.
 
-A ingestão é automática, não manual: um sync agendado dentro do próprio processo busca a janela de sete dias `[hoje, hoje+6]` (America/Sao_Paulo), valida cada dia antes de escrever, e falhas isoladas por data nunca apagam nem substituem um dia já armazenado. Não há endpoint manual de importação/sincronização nem token administrativo nesta fase — admin e autenticação chegam com o sistema de contas.
+Para manter os dados disponíveis, um sync automático busca a janela `[hoje, hoje+6]` em America/Sao_Paulo. Cada dia é validado antes da gravação; se uma data falhar, os dados já armazenados são preservados. Não há importação manual nem endpoint administrativo nesta fase.
 
 ## Tecnologia
 
@@ -41,7 +43,7 @@ A ingestão é automática, não manual: um sync agendado dentro do próprio pro
 - Maven · configuração em `src/main/resources/application.yml`
 - Contrato canônico em `openapi/evangelizae-v1.openapi.yml` (versão `1.3.0-beta`)
 
-## Endpoint público
+## Endpoints públicos
 
 ```http
 GET /api/v1/liturgy/today
@@ -50,7 +52,7 @@ Accept-Language: pt-BR
 Accept: application/json
 ```
 
-`X-Timezone` (fuso IANA) e `Accept-Language` (apenas `pt-BR`; primeira tag) são obrigatórios via headers — pensados para o app mobile. Os antigos `?timezone=&locale=` seguem como fallback deprecado (headers têm precedência) até o frontend migrar. Sem autenticação e sem corpo. Respostas: `200` com o `DailyLiturgy`, `400` para fuso/locale inválidos, `503` quando o dia ainda não foi sincronizado (ou o Mongo está indisponível).
+Os headers `X-Timezone` (fuso IANA) e `Accept-Language` (apenas `pt-BR`; primeira tag) são esperados do aplicativo. `?timezone=&locale=` permanece como fallback deprecado até a migração do frontend; os headers têm precedência. Não é preciso autenticação nem corpo. A resposta é `200` com `DailyLiturgy`, `400` para fuso/locale inválidos e `503` quando o dia não foi sincronizado ou o Mongo está indisponível.
 
 A janela semanal usa os mesmos headers e fallback:
 
@@ -61,7 +63,7 @@ Accept-Language: pt-BR
 Accept: application/json
 ```
 
-Ela retorna `{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "days": [DailyLiturgy × 7] }`, apenas lendo o Mongo; não faz chamada externa durante a requisição.
+A resposta é `{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "days": [DailyLiturgy × 7] }`, apenas lendo o Mongo; não há chamada externa durante a requisição.
 
 O health check público fica em `GET /api/v1/health`; em produção o Actuator roda em porta própria (`MANAGEMENT_PORT`, padrão 9090) e não é roteado pelo proxy.
 
@@ -117,7 +119,7 @@ Valores aceitos:
 - `color`: `GREEN`, `WHITE`, `RED`, `PURPLE`, `ROSE`
 - `kind`: `FIRST_READING`, `PSALM`, `SECOND_READING`, `GOSPEL`, `EXTRA`
 
-`reflection` e `antiphons` são opcionais e omitidos quando ausentes. Nenhum texto católico é embutido como fallback: a fonte é a API liturgia-diaria v3 (que agrega textos da CNBB e de outras fontes católicas confiáveis), nomeada em `source.provider` como `LITURGIA_DIARIA`; linhas antigas `CNBB` seguem sendo servidas com seu rótulo original. A redistribuição dos textos foi aprovada pelo responsável do projeto em 2026-09-28 e não exige licença formal. Decisões completas em `docs/DECISIONS_LITURGIA_DIARIA_SYNC.md` e `AGENTS.md`.
+`reflection` e `antiphons` são omitidos quando não há dados. Não há textos católicos embutidos como fallback: a fonte é a API liturgia-diaria v3, identificada em `source.provider` como `LITURGIA_DIARIA`; o rótulo `CNBB` é preservado nas linhas antigas. A decisão de redistribuição dos textos foi registrada em 2026-09-28 e não exige licença formal. Detalhes em `docs/DECISIONS_LITURGIA_DIARIA_SYNC.md` e `AGENTS.md`.
 
 ## Executar localmente
 
@@ -131,7 +133,7 @@ mise install
 mise exec -- ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-A API inicia em `http://localhost:8080/api/v1`. No IntelliJ, use a configuração compartilhada **EvangelizaeApiApplication (local debug)** em `.run/` — ela injeta o `MONGODB_URI` e habilita o sync (a cada 2 minutos no `.env` local, para o dia ser populado rápido em teste). Sem o Mongo no ar a aplicação sobe, mas `/today` responde `503`.
+A API inicia em `http://localhost:8080/api/v1`. A configuração compartilhada **EvangelizaeApiApplication (local debug)** em `.run/` para o IntelliJ injeta o `MONGODB_URI` e habilita o sync (a cada 2 minutos no `.env` local, para o dia ser populado rápido em teste). Sem o Mongo no ar a aplicação sobe, mas `/today` responde `503`.
 
 Com o sync habilitado (`LITURGY_SYNC_ENABLED=true`), aguarde o próximo tick do cron e confira:
 
@@ -147,26 +149,26 @@ docker build -t evangelizae-api .
 docker run --rm --env-file .env -p 8080:8080 evangelizae-api
 ```
 
-## Proximo ciclo — contas e sincronizacao
+## Próximo ciclo — contas e sincronização
 
-O responsavel pelo produto abriu o Cycle 1 em 2026-11-26. O contrato canonico
+O Cycle 1 foi aberto em 2026-11-26. O contrato canônico
 (`openapi/evangelizae-v1.openapi.yml`, `1.3.0-beta`) descreve a fase 1A:
 `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` e
-`GET`/`PATCH /users/me`. Esses endpoints ainda **nao estao implementados**. O
-espelho do contrato no repositorio frontend deve ser atualizado la, nao daqui.
+`GET`/`PATCH /users/me`. Esses endpoints ainda **não foram implementados**. O
+espelho do contrato no repositório frontend precisa ser atualizado lá, não daqui.
 
-Fora desta fase, ate nova decisao: recuperacao de senha, verificacao de e-mail,
-historico e sincronizacao de oracao, migracao Zustand, preferencias no servidor
-e planos espirituais. As decisoes de implementacao (criptografia do token,
-armazenamento do refresh e provedor de e-mail) ainda dependem de confirmacao.
+Ficam fora desta fase, até nova decisão: recuperação de senha, verificação de e-mail,
+histórico e sincronização de oração, migração Zustand, preferências no servidor
+e planos espirituais. A criptografia do token, o armazenamento do refresh e o
+provedor de e-mail ainda dependem de decisão.
 
-## Configuracao de producao
+## Configuração de produção
 
-O Coolify deploya **um unico recurso** Docker Compose com os dois servicos
-(`mongo` e `api`), a partir do `compose.yml`. Nao existe recurso de banco
-separado: `mongo` e um nome de servico do compose e `MONGODB_URI` e montado pelo
-proprio arquivo, entao nenhuma URI precisa ser copiada do painel do Coolify.
-Configure no ambiente do recurso:
+O Coolify usa **um único recurso** Docker Compose com os dois serviços
+(`mongo` e `api`), a partir do `compose.yml`. Não há recurso de banco
+separado: `mongo` é um nome de serviço do compose e `MONGODB_URI` é montado pelo
+próprio arquivo, sem copiar uma URI do painel do Coolify.
+Configure estas variáveis no ambiente do recurso:
 
 ```text
 SPRING_PROFILES_ACTIVE=prod
@@ -182,15 +184,15 @@ MONGO_APP_PASSWORD=<openssl rand -hex 32>
 
 `LITURGY_SYNC_ENABLED=true` é obrigatório em produção: sem ele nenhum dia novo é sincronizado (o padrão no compose é `false`). O cron pode ser ajustado com `LITURGY_SYNC_CRON` e a base da API com `LITURGIA_DIARIA_BASE_URL`.
 
-`MONGODB_URI` e derivado dessas variaveis dentro do `compose.yml`; nao a defina
-a mao. Em prod o Actuator roda na porta propria (`MANAGEMENT_PORT`, padrao 9090)
-e nao e roteado pelo proxy, entao `/actuator/*` fica fora da superficie publica.
+`MONGODB_URI` é derivado dessas variáveis dentro do `compose.yml`; não deve ser
+definido à mão. Em produção o Actuator roda em uma porta própria (`MANAGEMENT_PORT`,
+padrão 9090), fora do proxy e da superfície pública.
 
-Nao copie `.env.example` diretamente para producao: substitua os placeholders
-e mantenha `.env` fora do controle de versao.
+Não copie `.env.example` diretamente para produção: substitua os placeholders
+e mantenha `.env` fora do controle de versão.
 
-Nesta fase nao ha endpoints administrativos (`/internal/*` nao existe); acesso
-admin chegara com o sistema de contas.
+Nesta fase não há endpoints administrativos (`/internal/*` não existe);
+o acesso admin chegará com o sistema de contas.
 
 O runbook completo — primeiro deploy, migracao do banco antigo, backup e
 restore — esta em `deploy/README.md`.
@@ -204,6 +206,4 @@ mise exec -- ./mvnw package
 
 ## Agradecimentos
 
-A ingestão da liturgia diária utiliza a API pública do projeto [liturgia-diaria](https://github.com/Dancrf/liturgia-diaria), criado e mantido por [Dancrf](https://github.com/Dancrf). Agradecemos ao autor e aos colaboradores por disponibilizarem esse serviço à comunidade.
-
-Os textos e marcas de fontes originais, incluindo CNBB e Edições CNBB, pertencem aos seus respectivos titulares. O Evangelizae não afirma endosso institucional por essas fontes ou pelo projeto liturgia-diaria.
+Agradeço a [Dancrf](https://github.com/Dancrf) e aos colaboradores do projeto [liturgia-diaria](https://github.com/Dancrf/liturgia-diaria) por disponibilizarem a API pública que uso para sincronizar a liturgia.
