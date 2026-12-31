@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Evangelizae API
-  version: 1.2.0-beta
-  description: API canonica do backend Java/Spring do Evangelizae. Inclui o contrato do Cycle 1A (auth), ainda nao implementado, e os campos aditivos da liturgia diaria sincronizada (prayers preenchido, antiphons).
+  version: 1.3.0-beta
+  description: API canonica do backend Java/Spring do Evangelizae. Inclui o contrato do Cycle 1A (auth), ainda nao implementado, os campos aditivos da liturgia diaria sincronizada (prayers preenchido, antiphons) e a janela publica de sete dias.
 servers:
   - url: http://localhost:8080/api/v1
 paths:
@@ -56,6 +56,50 @@ paths:
               schema: {$ref: '#/components/schemas/ApiError'}
         '503':
           description: A liturgia do dia ainda nao foi importada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+  /liturgy/week:
+    get:
+      operationId: getLiturgyWeek
+      summary: Retorna a janela de sete liturgias a partir da data atual no fuso informado.
+      description: A janela e composta pela data atual no fuso solicitado e pelos seis dias seguintes. Todos os sete dias precisam estar sincronizados; a leitura e feita apenas no MongoDB.
+      parameters:
+        - name: X-Timezone
+          in: header
+          required: false
+          description: Fuso IANA (ex. America/Sao_Paulo). Obrigatorio na ausencia do fallback deprecado `timezone` em query.
+          schema: {type: string, example: America/Sao_Paulo}
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Locale preferido; apenas a primeira tag e usada (ex. `pt-BR,pt;q=0.9` -> `pt-BR`). Obrigatorio na ausencia do fallback deprecado `locale` em query.
+          schema: {type: string, example: pt-BR}
+        - name: timezone
+          in: query
+          required: false
+          deprecated: true
+          description: Deprecado; use o header X-Timezone (header tem precedencia).
+          schema: {type: string, example: America/Sao_Paulo}
+        - name: locale
+          in: query
+          required: false
+          deprecated: true
+          description: Deprecado; use o header Accept-Language (header tem precedencia).
+          schema: {type: string, enum: [pt-BR]}
+      responses:
+        '200':
+          description: Janela de sete dias liturgicos.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LiturgyWeek'}
+        '400':
+          description: Fuso horario ou locale invalido.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '503':
+          description: Um ou mais dias da janela ainda nao foram importados ou sao invalidos.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
@@ -307,6 +351,17 @@ components:
           properties:
             entrance: {type: string}
             communion: {type: string}
+    LiturgyWeek:
+      type: object
+      required: [from, to, days]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items: {$ref: '#/components/schemas/DailyLiturgy'}
     LiturgyReflection:
       type: object
       required: [text, attribution]

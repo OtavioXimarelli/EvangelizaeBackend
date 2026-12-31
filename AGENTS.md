@@ -28,7 +28,7 @@ This repository is **one of two independent deployable units**:
 
 ## What this service is
 
-Evangelizae is a free, open-source Catholic companion for everyday prayer. The backend's whole job in the MVP is narrow and deliberate: hold one normalized document per liturgical day, and serve today's liturgy honestly to the browser.
+Evangelizae is a free, open-source Catholic companion for everyday prayer. The backend's whole job in the MVP is narrow and deliberate: hold one normalized document per liturgical day, and serve today's liturgy plus the strict seven-day window honestly to the browser.
 
 Three rules define it:
 
@@ -36,7 +36,7 @@ Three rules define it:
 - **Communio** — no engagement mechanics, no streaks-for-reward, no social graph.
 - **Missio** — the product should send people back into parish life, not keep them in the app.
 
-The public endpoint is the entire product surface. Everything else in this repository exists to keep that one endpoint correct.
+The public read endpoints are the product surface. Everything else in this repository exists to keep those reads correct.
 
 ## Source-of-truth order
 
@@ -74,11 +74,12 @@ Concretely:
 
 ## MVP boundary — what this backend does and does not build
 
-The frontend needs **exactly one** endpoint. Everything else it renders — the 73-step rosary, onboarding, the sanctuary, streak stats, reading preferences, theme, PWA/offline — is deliberately local-only and stays that way for the beta.
+The daily prayer surface reads one liturgical day; the app may also request the strict seven-day window through the week endpoint. Everything else it renders — the 73-step rosary, onboarding, the sanctuary, streak stats, reading preferences, theme, PWA/offline — is deliberately local-only and stays that way for the beta.
 
 Shipped in the MVP:
 
-- `GET /api/v1/liturgy/today` with `X-Timezone` + `Accept-Language` headers (deprecated `?timezone=&locale=` query fallback retained until the frontend migrates) — the only public product endpoint.
+- `GET /api/v1/liturgy/today` with `X-Timezone` + `Accept-Language` headers (deprecated `?timezone=&locale=` query fallback retained until the frontend migrates) — the single-day public product endpoint.
+- `GET /api/v1/liturgy/week` with the same headers/fallback — a strict seven-day read model (`today..today+6` in the requested zone) over the same stored documents.
 - `GET /api/v1/health` — public liveness.
 - In-process scheduled sync against the liturgia-diaria v3 API.
 
@@ -118,8 +119,9 @@ The frontend already redirects its placeholder routes (`/pt/ai`, `/pt/intentions
 ## Architecture rules
 
 - Feature-first, package-by-feature, Spring MVC. No hexagonal ports/adapters, no generic repository framework, no CQRS.
-- **Ingestion is an in-process scheduled sync.** The scheduler fetches the upstream API on a cron and writes normalized documents through `LiturgyService.importBatch` validation. There is no manual import endpoint. The public read path never calls the network and there is no fetch at request time.
-- The sync window is `[today-1, today+6]` computed from the injected UTC `Clock` in `America/Sao_Paulo`, not the upstream API's "today" and not `periodo`. Sync failures are isolated per date and never delete or blank a stored document.
+- **Ingestion is an in-process scheduled sync.** The scheduler fetches the upstream API on a cron and writes normalized documents through `LiturgyService.importBatch` validation. There is no manual import endpoint. The public read paths (`/liturgy/today` and `/liturgy/week`) never call the network and there is no fetch at request time.
+- The sync window is `[today, today+6]` (seven dates inclusive) computed from the injected UTC `Clock` in `America/Sao_Paulo`, not the upstream API's "today" and not `periodo`. Sync failures are isolated per date and never delete or blank a stored document.
+- `GET /liturgy/week` is a strict range read over `liturgical_days` for `[today, today+6]` in the requested IANA zone. It reuses the one-document-per-date collection; it must not create a second window cache, trigger sync, or fetch missing dates on demand. A missing or unservable date makes the whole window `503`.
 - One document per liturgical date, keyed by the ISO date string. Re-importing the same date replaces it. This makes ingestion idempotent without a migration engine.
 - The import request is validated in full **before** any document is written. A single invalid day rejects the entire batch — the caller is responsible for never sending one.
 - Current public `DailyLiturgy` may carry prayers, antiphons, and psalm refrain from the upstream payload; fields absent upstream stay null. Beta permits additive public-model changes, coordinated through the canonical OpenAPI spec.

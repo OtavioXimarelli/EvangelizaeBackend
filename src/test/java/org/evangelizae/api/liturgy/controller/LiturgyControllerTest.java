@@ -16,6 +16,7 @@ import org.evangelizae.api.liturgy.model.LiturgyGroup;
 import org.evangelizae.api.liturgy.model.LiturgyPrayers;
 import org.evangelizae.api.liturgy.model.LiturgyReading;
 import org.evangelizae.api.liturgy.model.LiturgySource;
+import org.evangelizae.api.liturgy.model.LiturgyWeek;
 import org.evangelizae.api.liturgy.model.ReadingKind;
 import org.evangelizae.api.liturgy.service.InvalidLiturgyRequestException;
 import org.evangelizae.api.liturgy.service.LiturgyService;
@@ -60,6 +61,41 @@ class LiturgyControllerTest {
                 .andExpect(jsonPath("$.message").value(
                         "A liturgia não está disponível para o dia de 2026-09-24"))
                 .andExpect(jsonPath("$.path").value("/api/v1/liturgy/today"));
+    }
+
+    @Test
+    void returnsTheSevenDayLiturgyWindow() throws Exception {
+        var from = LocalDate.parse("2026-09-23");
+        var to = LocalDate.parse("2026-09-29");
+        var days = from.datesUntil(to.plusDays(1))
+                .map(LiturgyControllerTest::dailyLiturgy)
+                .toList();
+        when(liturgyService.getWeek("America/Sao_Paulo", "pt-BR"))
+                .thenReturn(new LiturgyWeek(from, to, days));
+
+        mockMvc.perform(get("/api/v1/liturgy/week")
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value("2026-09-23"))
+                .andExpect(jsonPath("$.to").value("2026-09-29"))
+                .andExpect(jsonPath("$.days.length()").value(7))
+                .andExpect(jsonPath("$.days[0].date").value("2026-09-23"))
+                .andExpect(jsonPath("$.days[6].date").value("2026-09-29"));
+    }
+
+    @Test
+    void weekReturnsUnavailableWhenAnyDayIsMissing() throws Exception {
+        when(liturgyService.getWeek("America/Sao_Paulo", "pt-BR"))
+                .thenThrow(new LiturgyUnavailableException(
+                        "A liturgia não está disponível para o dia de 2026-09-25"));
+
+        mockMvc.perform(get("/api/v1/liturgy/week")
+                        .header("X-Timezone", "America/Sao_Paulo")
+                        .header("Accept-Language", "pt-BR"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("LITURGY_UNAVAILABLE"))
+                .andExpect(jsonPath("$.path").value("/api/v1/liturgy/week"));
     }
 
     @Test
@@ -149,6 +185,23 @@ class LiturgyControllerTest {
                         .header("Accept-Language", "pt-BR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reflection").doesNotExist());
+    }
+
+    private static DailyLiturgy dailyLiturgy(LocalDate date) {
+        return new DailyLiturgy(
+                date,
+                "Quarta-feira",
+                LiturgicalColor.GREEN,
+                new LiturgyPrayers(null, null, null),
+                List.of(new LiturgyGroup(ReadingKind.GOSPEL,
+                        List.of(new LiturgyReading("Evangelho", "Mt 11,11-15", "Texto", null)))),
+                new LiturgySource(
+                        "LITURGIA_DIARIA",
+                        Instant.parse("2026-09-24T01:00:00Z"),
+                        LiturgySource.Freshness.LIVE),
+                null,
+                null
+        );
     }
 }
 

@@ -88,6 +88,45 @@ class LiturgyServiceTest {
     }
 
     @Test
+    void returnsSevenConsecutiveLiturgiesForTheRequestedWeek() {
+        var from = LocalDate.parse("2026-09-23");
+        var to = LocalDate.parse("2026-09-29");
+        var documents = from.datesUntil(to.plusDays(1))
+                .map(date -> document(
+                        date,
+                        List.of(persistedReading("FIRST_READING", "Primeira leitura")),
+                        NOW))
+                .toList();
+        when(repository.findByDateBetweenOrderByDateAsc(from, to)).thenReturn(documents);
+
+        var week = service().getWeek("America/Sao_Paulo", "pt-BR");
+
+        assertThat(week.from()).isEqualTo(from);
+        assertThat(week.to()).isEqualTo(to);
+        assertThat(week.days()).hasSize(7);
+        assertThat(week.days()).extracting("date")
+                .containsExactlyElementsOf(from.datesUntil(to.plusDays(1)).toList());
+    }
+
+    @Test
+    void returnsUnavailableWhenAnyWeekDayIsMissing() {
+        var from = LocalDate.parse("2026-09-23");
+        var to = LocalDate.parse("2026-09-29");
+        var documents = from.datesUntil(to.plusDays(1))
+                .filter(date -> !date.equals(LocalDate.parse("2026-09-25")))
+                .map(date -> document(
+                        date,
+                        List.of(persistedReading("FIRST_READING", "Primeira leitura")),
+                        NOW))
+                .toList();
+        when(repository.findByDateBetweenOrderByDateAsc(from, to)).thenReturn(documents);
+
+        assertThatThrownBy(() -> service().getWeek("America/Sao_Paulo", "pt-BR"))
+                .isInstanceOf(LiturgyUnavailableException.class)
+                .hasMessageContaining("2026-09-25");
+    }
+
+    @Test
     void importsAndCreatesADateKeyedDocument() {
         var day = validDay(LocalDate.parse("2026-09-24"));
         when(repository.findByDate(day.date())).thenReturn(Optional.empty());

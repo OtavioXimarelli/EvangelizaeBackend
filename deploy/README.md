@@ -108,7 +108,7 @@ a storage outage must be repaired before attempting an import.
 ## Liturgy data (automatic sync)
 
 Ingestion is automatic: the in-process scheduled sync (liturgia-diaria v3)
-fetches the `[today-1, today+6]` window on a cron; enable it with
+fetches the seven-date `[today, today+6]` window on a cron; enable it with
 `LITURGY_SYNC_ENABLED=true` (see `.env.example`). There is no manual import or
 sync endpoint in this stage.
 

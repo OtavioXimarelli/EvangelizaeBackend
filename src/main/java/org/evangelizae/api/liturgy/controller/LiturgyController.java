@@ -1,6 +1,7 @@
 package org.evangelizae.api.liturgy.controller;
 
 import org.evangelizae.api.liturgy.model.DailyLiturgy;
+import org.evangelizae.api.liturgy.model.LiturgyWeek;
 import org.evangelizae.api.liturgy.service.LiturgyService;
 import org.springframework.http.MediaType;
 import org.springframework.util.StringUtils;
@@ -29,8 +30,28 @@ public class LiturgyController {
             @RequestParam(required = false) String locale
     ) {
         return liturgyService.getToday(
-                StringUtils.hasText(timezoneHeader) ? timezoneHeader.trim() : timezone,
-                StringUtils.hasText(acceptLanguage) ? primaryLanguageTag(acceptLanguage) : locale);
+                resolveTimezone(timezoneHeader, timezone),
+                resolveLocale(acceptLanguage, locale));
+    }
+
+    @GetMapping("/week")
+    public LiturgyWeek getWeek(
+            @RequestHeader(value = "X-Timezone", required = false) String timezoneHeader,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
+            @RequestParam(required = false) String timezone,
+            @RequestParam(required = false) String locale
+    ) {
+        return liturgyService.getWeek(
+                resolveTimezone(timezoneHeader, timezone),
+                resolveLocale(acceptLanguage, locale));
+    }
+
+    private static String resolveTimezone(String timezoneHeader, String timezoneQuery) {
+        return StringUtils.hasText(timezoneHeader) ? timezoneHeader.trim() : timezoneQuery;
+    }
+
+    private static String resolveLocale(String acceptLanguage, String localeQuery) {
+        return StringUtils.hasText(acceptLanguage) ? primaryLanguageTag(acceptLanguage) : localeQuery;
     }
 
     private static String primaryLanguageTag(String acceptLanguage) {

@@ -55,7 +55,7 @@ and Flutter models are updated by their own repositories.
 
 ## Sync window and schedule
 
-- Window: **`[today-1, today+6]`** where today is
+- Window: **`[today, today+6]`** (seven dates inclusive) where today is
   `LocalDate.ofInstant(clock.instant(), ZoneId.of("America/Sao_Paulo"))` using the
   injected UTC `Clock`. Explicit `dia`/`mes`/`ano` per date, never the upstream
   API's "today" and never `periodo`.

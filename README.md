@@ -19,23 +19,25 @@ Cada repositório é implantável de forma independente; o contrato que os liga 
 
 ## O que a API entrega
 
-Um único endpoint público com a liturgia completa do dia no fuso solicitado:
+Endpoints públicos de leitura com a liturgia completa no fuso solicitado:
 
+- **Dia atual** em `GET /api/v1/liturgy/today`.
+- **Janela de sete dias** em `GET /api/v1/liturgy/week` (`hoje` no fuso solicitado + os seis dias seguintes), com os mesmos campos de `DailyLiturgy` para cada dia.
 - **Data resolvida no servidor** a partir do fuso IANA informado (`timezone`) — nunca a data local do servidor.
 - **Leituras agrupadas** (`FIRST_READING`, `SECOND_READING`, `PSALM`, `GOSPEL`, `EXTRA`) com título, referência, texto e **refrão do salmo**; formas longa e curta de uma leitura são itens irmãos do mesmo grupo.
 - **Orações da missa** preenchidas (coleta, oferendas, comunhão) e **antífonas** de entrada e comunhão quando a fonte as fornece.
 - **Cor litúrgica** e título da celebração principal do dia.
-- **`503 LITURGY_UNAVAILABLE` honesto** quando o dia ainda não foi sincronizado — ontem nunca é servido como hoje.
+- **`503 LITURGY_UNAVAILABLE` honesto** quando o dia ainda não foi sincronizado — ontem nunca é servido como hoje. Na janela, qualquer um dos sete dias ausente ou inválido faz a resposta inteira falhar.
 - **Fonte declarada** em toda resposta (`source.provider`, ex.: `LITURGIA_DIARIA`), sem alegação de endosso institucional.
 
-A ingestão é automática, não manual: um sync agendado dentro do próprio processo busca a janela `[hoje−1, hoje+6]` (America/Sao_Paulo), valida cada dia antes de escrever, e falhas isoladas por data nunca apagam nem substituem um dia já armazenado. Não há endpoint manual de importação/sincronização nem token administrativo nesta fase — admin e autenticação chegam com o sistema de contas.
+A ingestão é automática, não manual: um sync agendado dentro do próprio processo busca a janela de sete dias `[hoje, hoje+6]` (America/Sao_Paulo), valida cada dia antes de escrever, e falhas isoladas por data nunca apagam nem substituem um dia já armazenado. Não há endpoint manual de importação/sincronização nem token administrativo nesta fase — admin e autenticação chegam com o sistema de contas.
 
 ## Tecnologia
 
 - Java 25 · Spring Boot 4.1 (Spring MVC, feature-first)
 - MongoDB (um documento por data litúrgica; payload bruto apenas em coleção interna com TTL)
 - Maven · configuração em `src/main/resources/application.yml`
-- Contrato canônico em `openapi/evangelizae-v1.openapi.yml` (versão `1.2.0-beta`)
+- Contrato canônico em `openapi/evangelizae-v1.openapi.yml` (versão `1.3.0-beta`)
 
 ## Endpoint público
 
@@ -47,6 +49,17 @@ Accept: application/json
 ```
 
 `X-Timezone` (fuso IANA) e `Accept-Language` (apenas `pt-BR`; primeira tag) são obrigatórios via headers — pensados para o app mobile. Os antigos `?timezone=&locale=` seguem como fallback deprecado (headers têm precedência) até o frontend migrar. Sem autenticação e sem corpo. Respostas: `200` com o `DailyLiturgy`, `400` para fuso/locale inválidos, `503` quando o dia ainda não foi sincronizado (ou o Mongo está indisponível).
+
+A janela semanal usa os mesmos headers e fallback:
+
+```http
+GET /api/v1/liturgy/week
+X-Timezone: America/Sao_Paulo
+Accept-Language: pt-BR
+Accept: application/json
+```
+
+Ela retorna `{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "days": [DailyLiturgy × 7] }`, apenas lendo o Mongo; não faz chamada externa durante a requisição.
 
 O health check público fica em `GET /api/v1/health`; em produção o Actuator roda em porta própria (`MANAGEMENT_PORT`, padrão 9090) e não é roteado pelo proxy.
 
@@ -122,6 +135,7 @@ Com o sync habilitado (`LITURGY_SYNC_ENABLED=true`), aguarde o próximo tick do 
 
 ```bash
 curl -s http://localhost:8080/api/v1/liturgy/today -H "X-Timezone: America/Sao_Paulo" -H "Accept-Language: pt-BR"
+curl -s http://localhost:8080/api/v1/liturgy/week -H "X-Timezone: America/Sao_Paulo" -H "Accept-Language: pt-BR"
 ```
 
 Também é possível executar sem Maven local:
@@ -134,7 +148,7 @@ docker run --rm --env-file .env -p 8080:8080 evangelizae-api
 ## Proximo ciclo — contas e sincronizacao
 
 O responsavel pelo produto abriu o Cycle 1 em 2026-11-26. O contrato canonico
-(`openapi/evangelizae-v1.openapi.yml`, `1.2.0-beta`) descreve a fase 1A:
+(`openapi/evangelizae-v1.openapi.yml`, `1.3.0-beta`) descreve a fase 1A:
 `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` e
 `GET`/`PATCH /users/me`. Esses endpoints ainda **nao estao implementados**. O
 espelho do contrato no repositorio frontend deve ser atualizado la, nao daqui.
@@ -185,3 +199,9 @@ restore — esta em `deploy/README.md`.
 mise exec -- ./mvnw test
 mise exec -- ./mvnw package
 ```
+
+## Agradecimentos
+
+A ingestão da liturgia diária utiliza a API pública do projeto [liturgia-diaria](https://github.com/Dancrf/liturgia-diaria), criado e mantido por [Dancrf](https://github.com/Dancrf). Agradecemos ao autor e aos colaboradores por disponibilizarem esse serviço à comunidade.
+
+Os textos e marcas de fontes originais, incluindo CNBB e Edições CNBB, pertencem aos seus respectivos titulares. O Evangelizae não afirma endosso institucional por essas fontes ou pelo projeto liturgia-diaria.

@@ -7,8 +7,10 @@ import java.time.ZoneId;
 import java.time.zone.ZoneRulesException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +37,7 @@ import org.evangelizae.api.liturgy.model.LiturgyPrayers;
 import org.evangelizae.api.liturgy.model.LiturgyReading;
 import org.evangelizae.api.liturgy.model.LiturgyReflection;
 import org.evangelizae.api.liturgy.model.LiturgySource;
+import org.evangelizae.api.liturgy.model.LiturgyWeek;
 import org.evangelizae.api.liturgy.model.ReadingKind;
 import org.evangelizae.api.liturgy.repository.LiturgicalDayDocument;
 import org.evangelizae.api.liturgy.repository.LiturgicalDayRepository;
@@ -49,6 +52,7 @@ public class LiturgyService {
 
     public static final String SUPPORTED_LOCALE = "pt-BR";
     public static final String SUPPORTED_SCHEMA_VERSION = "1.0";
+    public static final int WEEK_DAY_COUNT = 7;
 
     private static final Pattern HASH_PATTERN = Pattern.compile("^sha256:[0-9a-f]{64}$");
 
@@ -76,6 +80,30 @@ public class LiturgyService {
                 .map(this::toDailyLiturgy)
                 .orElseThrow(() -> new LiturgyUnavailableException(
                         "Liturgy is not available for " + date));
+    }
+
+    public LiturgyWeek getWeek(String timezone, String locale) {
+        var zone = parseZone(timezone);
+        validateLocale(locale);
+        var from = LocalDate.ofInstant(clock.instant(), zone);
+        var to = from.plusDays(WEEK_DAY_COUNT - 1L);
+
+        var documents = repository.findByDateBetweenOrderByDateAsc(from, to);
+        Map<LocalDate, LiturgicalDayDocument> documentsByDate = new HashMap<>();
+        for (var document : documents) {
+            documentsByDate.putIfAbsent(document.date(), document);
+        }
+
+        var days = new ArrayList<DailyLiturgy>(WEEK_DAY_COUNT);
+        for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            var document = documentsByDate.get(date);
+            if (document == null) {
+                throw new LiturgyUnavailableException("Liturgy is not available for " + date);
+            }
+            days.add(toDailyLiturgy(document));
+        }
+
+        return new LiturgyWeek(from, to, List.copyOf(days));
     }
 
     private DailyLiturgy toDailyLiturgy(LiturgicalDayDocument document) {

@@ -3,6 +3,7 @@ package org.evangelizae.api.liturgy.sync;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,7 +51,7 @@ class LiturgySyncServiceTest {
                 new AppProperties.Cors(List.of("http://localhost:3000")),
                 new AppProperties.Liturgy(
                         new AppProperties.Liturgy.Sync(
-                                true, "https://upstream.example.test", "0 10 5 * * *", 1, 6,
+                                true, "https://upstream.example.test", "0 10 5 * * *", 0, 6,
                                 Duration.ofSeconds(2), Duration.ofSeconds(10), "LITURGIA_DIARIA", 90)));
     }
 
@@ -66,10 +67,11 @@ class LiturgySyncServiceTest {
 
         var summary = service().runOnce();
 
-        assertThat(summary.from()).isEqualTo(LocalDate.parse("2026-12-16"));
+        assertThat(summary.from()).isEqualTo(LocalDate.parse("2026-12-17"));
         assertThat(summary.to()).isEqualTo(LocalDate.parse("2026-12-23"));
         assertThat(summary.failed()).isZero();
-        assertThat(summary.skipped()).isEqualTo(8);
+        assertThat(summary.skipped()).isEqualTo(7);
+        verify(client, times(7)).fetchDay(any());
         verify(liturgyService, never()).importBatch(any());
     }
 
@@ -88,9 +90,10 @@ class LiturgySyncServiceTest {
         var summary = service().runOnce();
 
         assertThat(summary.failed()).isEqualTo(1);
-        assertThat(summary.created()).isEqualTo(7);
+        assertThat(summary.created()).isEqualTo(6);
+        verify(client, times(7)).fetchDay(any());
         // No delete path exists on the snapshot repository usage: only saves.
-        verify(snapshots, org.mockito.Mockito.times(7)).save(any());
+        verify(snapshots, times(6)).save(any());
         verify(snapshots, never()).delete(any(RawLiturgySnapshot.class));
     }
 }

@@ -56,7 +56,8 @@ app:
       enabled: ${LITURGY_SYNC_ENABLED:false}
       base-url: ${LITURGIA_DIARIA_BASE_URL:https://liturgia.up.railway.app}
       cron: ${LITURGY_SYNC_CRON:0 10 5,8,11,14 * * *}
-      window-before-days: 1
+      # Seven dates inclusive: today through today+6.
+      window-before-days: 0
       window-after-days: 6
       connect-timeout: 2s
       read-timeout: 10s

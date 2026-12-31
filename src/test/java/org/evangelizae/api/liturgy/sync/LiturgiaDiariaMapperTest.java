@@ -26,7 +26,7 @@ class LiturgiaDiariaMapperTest {
                 new AppProperties.Cors(List.of("http://localhost:3000")),
                 new AppProperties.Liturgy(
                         new AppProperties.Liturgy.Sync(
-                                false, "https://liturgia.up.railway.app", "0 10 5 * * *", 1, 6,
+                                false, "https://liturgia.up.railway.app", "0 10 5 * * *", 0, 6,
                                 Duration.ofSeconds(2), Duration.ofSeconds(10), "LITURGIA_DIARIA", 90)));
     }
 
